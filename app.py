@@ -1,9 +1,45 @@
 
-from flask import Flask, render_template, request, redirect
+from flask import Flask, render_template, request, redirect, session
+import sqlite3
+
+# Tools for safely storing and checking passwords
+from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-# Create a new Flask application
 
+# Secret key for user sessions
+app.secret_key = "driveeasy-secret-key-change-later"
+
+
+# Connect to the SQLite database
+def get_db_connection():
+    connection = sqlite3.connect("driveeasy.db")
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+# Create the users table
+def create_database():
+    connection = get_db_connection()
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password TEXT NOT NULL
+        )
+    """)
+
+    connection.commit()
+    connection.close()
+
+
+# Set up the database
+create_database()
+
+
+# Main car images
 main_images = {
     "Compacte auto": "bmw-front.jpg",
     "Luxe sedan": "audi-front.jpg",
@@ -11,9 +47,16 @@ main_images = {
 }
 
 
+# Open the homepage
+@app.route("/")
+def home():
+    return render_template("index.html")
+
+
+# Show details of the selected car
 @app.route("/car/<car_name>")
-# Show the details of the selected car
 def car_details(car_name):
+
     image_sets = {
         "Compacte auto": [
             "bmw-front.jpg",
@@ -33,6 +76,9 @@ def car_details(car_name):
 
     car_images = image_sets.get(car_name, [])
 
+    if not car_images:
+        return redirect("/")
+
     return render_template(
         "car_details.html",
         car_name=car_name,
@@ -41,60 +87,111 @@ def car_details(car_name):
     )
 
 
-@app.route("/")
-# Open the homepage
-def home():
-    return render_template("index.html")
-
+# Register a new user
 @app.route("/register", methods=["GET", "POST"])
-# Open the register page and handle new users
 def register():
+
     if request.method == "POST":
+
         name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip()
+        email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
-        # Check if all fields are filled in
-        if name and email and password:
-            return redirect("/login")
+        # Check that all fields are filled in
+        if not name or not email or not password:
+            return render_template(
+                "register.html",
+                error_message="Please fill in all fields."
+            )
 
-        # Show register page if a field is empty
-        return render_template("register.html")
+        # Hash the password before saving it
+        hashed_password = generate_password_hash(password)
+
+        connection = get_db_connection()
+
+        try:
+            # Save the new user
+            connection.execute(
+                "INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
+                (name, email, hashed_password)
+            )
+
+            connection.commit()
+
+        except sqlite3.IntegrityError:
+            return render_template(
+                "register.html",
+                error_message="This email is already registered."
+            )
+
+        finally:
+            connection.close()
+
+        # Send the user to the login page
+        return redirect("/login")
 
     return render_template("register.html")
 
+
+# Log in an existing user
 @app.route("/login", methods=["GET", "POST"])
-# Open the login page and handle the form
 def login():
+
     if request.method == "POST":
-        email = request.form.get("email", "").strip()
+
+        email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
-        # Redirect to the homepage if both fields are filled in
-        if email and password:
+        connection = get_db_connection()
+
+        # Find the registered user
+        user = connection.execute(
+            "SELECT * FROM users WHERE email = ?",
+            (email,)
+        ).fetchone()
+
+        connection.close()
+
+        # Check the password
+        if user and check_password_hash(user["password"], password):
+
+            session["user_id"] = user["id"]
+            session["user_name"] = user["name"]
+
             return redirect("/")
 
-        # Show an error if a field is empty
+        # Show an error for incorrect details
         return render_template(
             "login.html",
-            error_message="Please fill in your email and password."
+            error_message="Incorrect email or password."
         )
 
     return render_template("login.html")
 
 
-@app.route("/book", methods=["GET", "POST"])
+# Log out the current user
+@app.route("/logout")
+def logout():
+
+    session.clear()
+
+    return redirect("/")
+
+
 # Handle the booking form
+@app.route("/book", methods=["GET", "POST"])
 def book():
+
     if request.method == "POST":
-        # Get the information from the booking form
+
+        # Get booking information
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
         selected_car = request.form.get("car", "Compacte auto")
         start_date = request.form.get("start_date", "")
         end_date = request.form.get("end_date", "")
 
-        # Check if all required fields are filled in
+        # Check required fields
         if not name or not email or not start_date or not end_date:
             return render_template(
                 "book.html",
@@ -103,7 +200,7 @@ def book():
                 error_message="Vul alle velden in."
             )
 
-        # Check if the return date is after the pickup date
+        # Check the booking dates
         if end_date <= start_date:
             return render_template(
                 "book.html",
@@ -112,7 +209,7 @@ def book():
                 error_message="De inleverdatum moet na de ophaaldatum liggen."
             )
 
-        # Show the booking confirmation
+        # Show booking confirmation
         return render_template(
             "confirmation.html",
             name=name,
@@ -131,6 +228,6 @@ def book():
     )
 
 
+# Run the Flask application
 if __name__ == "__main__":
-    # Run the website in debug mode
     app.run(debug=True)
