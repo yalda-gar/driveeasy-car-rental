@@ -46,6 +46,22 @@ def car_details(car_name):
 def home():
     return render_template("index.html")
 
+@app.route("/register", methods=["GET", "POST"])
+# Open the register page and handle new users
+def register():
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+
+        # Check if all fields are filled in
+        if name and email and password:
+            return redirect("/login")
+
+        # Show register page if a field is empty
+        return render_template("register.html")
+
+    return render_template("register.html")
 
 @app.route("/login", methods=["GET", "POST"])
 # Open the login page and handle the form
