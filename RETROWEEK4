@@ -1,0 +1,22 @@
+
+# studentnaam yalda gardizi
+# student nummer 97129635
+
+
+# DriveEasy Car Rental System week 4 
+
+
+
+Deze week heb ik verder gewerkt aan mijn DriveEasy-website. 
+Ik heb een registratiepagina gemaakt 
+en deze gekoppeld aan een SQLite-database. Ook heb ik de loginfunctie verbeterd,
+ zodat gebruikers kunnen inloggen met hun eigen account.
+
+Daarnaast heb ik geleerd hoe ik wachtwoorden veilig kan opslaan met hashing.
+
+Tijdens het werken had ik problemen met de database en kreeg ik verschillende fouten in mijn Python-code.
+ Door stap voor stap te werken, heb ik deze problemen opgelost.
+
+Ik heb deze week veel geleerd over Python, Flask en databases.
+ Volgende week wil ik zelfstandiger werken, 
+ mijn code beter begrijpen en mijn website vaker testen.
